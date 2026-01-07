@@ -1,0 +1,33 @@
+# Binaries
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+ads-recycletokend
+
+# Test and coverage
+*.test
+*.out
+coverage.txt
+
+# Config files
+config.json
+.ads-recycletokend/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# PID files
+*.pid

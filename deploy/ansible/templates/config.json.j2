@@ -1,0 +1,10 @@
+{
+  "log_level": "info",
+  "check_interval": "{{ ads-recycletokend_check_interval }}",
+  "refresh_threshold": "{{ ads-recycletokend_refresh_threshold }}",
+  "http_port": {{ ads-recycletokend_http_port }},
+  "http_host": "127.0.0.1",
+  "pid_file": "/var/run/ads-recycletokend/ads-recycletokend.pid",
+  "log_file": "{{ ads-recycletokend_log_dir }}/ads-recycletokend.log",
+  "tokens": {{ ads-recycletokend_tokens | to_nice_json }}
+}

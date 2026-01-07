@@ -1,0 +1,62 @@
+{
+  "log_level": "info",
+  "check_interval": "5m",
+  "refresh_threshold": "30m",
+  "http_port": 8765,
+  "http_host": "127.0.0.1",
+  "pid_file": "/Users/ryan/.ads-recycletokend/ads-recycletokend.pid",
+  "log_file": "/Users/ryan/.ads-recycletokend/ads-recycletokend.log",
+  "tokens": [
+    {
+      "name": "oci-main",
+      "provider": "oci",
+      "enabled": true,
+      "config": {
+        "profile": "DEFAULT",
+        "region": "us-ashburn-1"
+      }
+    },
+    {
+      "name": "oci-docker",
+      "provider": "docker",
+      "enabled": true,
+      "config": {
+        "registry": "us-ashburn-1.ocir.io",
+        "profile": "DEFAULT"
+      }
+    },
+    {
+      "name": "aws-main",
+      "provider": "aws",
+      "enabled": false,
+      "config": {
+        "profile": "default",
+        "region": "us-east-1"
+      }
+    },
+    {
+      "name": "gcp-main",
+      "provider": "gcp",
+      "enabled": false,
+      "config": {
+        "project": "my-project-id"
+      }
+    },
+    {
+      "name": "azure-main",
+      "provider": "azure",
+      "enabled": false,
+      "config": {
+        "subscription": "my-subscription-id"
+      }
+    },
+    {
+      "name": "cloudflare-main",
+      "provider": "cloudflare",
+      "enabled": false,
+      "config": {
+        "api_token": "your-cloudflare-api-token"
+      }
+    }
+  ]
+}

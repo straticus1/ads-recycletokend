@@ -1,0 +1,20 @@
+all:
+  children:
+    ads-recycletokend:
+      hosts:
+        prod-1:
+          ansible_host: 10.0.1.10
+          ansible_user: ubuntu
+        prod-2:
+          ansible_host: 10.0.1.11
+          ansible_user: ubuntu
+      vars:
+        ads-recycletokend_version: latest
+        ads-recycletokend_user: ads-recycletokend
+        ads-recycletokend_group: ads-recycletokend
+        ads-recycletokend_install_dir: /opt/ads-recycletokend
+        ads-recycletokend_config_dir: /etc/ads-recycletokend
+        ads-recycletokend_log_dir: /var/log/ads-recycletokend
+        ads-recycletokend_http_port: 8765
+        ads-recycletokend_check_interval: 5m
+        ads-recycletokend_refresh_threshold: 30m

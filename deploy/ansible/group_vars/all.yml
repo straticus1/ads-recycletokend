@@ -1,0 +1,15 @@
+---
+ads-recycletokend_tokens:
+  - name: "oci-main"
+    provider: "oci"
+    enabled: true
+    config:
+      profile: "DEFAULT"
+      region: "us-ashburn-1"
+
+  - name: "oci-docker"
+    provider: "docker"
+    enabled: true
+    config:
+      registry: "us-ashburn-1.ocir.io"
+      profile: "DEFAULT"

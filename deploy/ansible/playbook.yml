@@ -1,0 +1,79 @@
+---
+- name: Deploy OracleTokenD
+  hosts: ads-recycletokend
+  become: yes
+  vars:
+    ads-recycletokend_binary_url: "https://github.com/yourusername/ads-recycletokend/releases/download/{{ ads-recycletokend_version }}/ads-recycletokend-linux-amd64"
+
+  tasks:
+    - name: Create ads-recycletokend user
+      user:
+        name: "{{ ads-recycletokend_user }}"
+        system: yes
+        shell: /bin/bash
+        create_home: yes
+        home: /home/{{ ads-recycletokend_user }}
+
+    - name: Create directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ads-recycletokend_user }}"
+        group: "{{ ads-recycletokend_group }}"
+        mode: '0755'
+      loop:
+        - "{{ ads-recycletokend_install_dir }}"
+        - "{{ ads-recycletokend_config_dir }}"
+        - "{{ ads-recycletokend_log_dir }}"
+
+    - name: Download ads-recycletokend binary
+      get_url:
+        url: "{{ ads-recycletokend_binary_url }}"
+        dest: "{{ ads-recycletokend_install_dir }}/ads-recycletokend"
+        mode: '0755'
+        owner: "{{ ads-recycletokend_user }}"
+        group: "{{ ads-recycletokend_group }}"
+      when: ads-recycletokend_version != "local"
+
+    - name: Copy local binary (for development)
+      copy:
+        src: "../../bin/ads-recycletokend"
+        dest: "{{ ads-recycletokend_install_dir }}/ads-recycletokend"
+        mode: '0755'
+        owner: "{{ ads-recycletokend_user }}"
+        group: "{{ ads-recycletokend_group }}"
+      when: ads-recycletokend_version == "local"
+
+    - name: Template configuration file
+      template:
+        src: templates/config.json.j2
+        dest: "{{ ads-recycletokend_config_dir }}/config.json"
+        owner: "{{ ads-recycletokend_user }}"
+        group: "{{ ads-recycletokend_group }}"
+        mode: '0644'
+      notify: restart ads-recycletokend
+
+    - name: Template systemd service file
+      template:
+        src: templates/ads-recycletokend.service.j2
+        dest: /etc/systemd/system/ads-recycletokend.service
+        mode: '0644'
+      notify:
+        - reload systemd
+        - restart ads-recycletokend
+
+    - name: Enable and start ads-recycletokend service
+      systemd:
+        name: ads-recycletokend
+        enabled: yes
+        state: started
+
+  handlers:
+    - name: reload systemd
+      systemd:
+        daemon_reload: yes
+
+    - name: restart ads-recycletokend
+      systemd:
+        name: ads-recycletokend
+        state: restarted

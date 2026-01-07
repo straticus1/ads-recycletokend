@@ -1,0 +1,26 @@
+[Unit]
+Description=Oracle Token Daemon
+Documentation=https://github.com/yourusername/ads-recycletokend
+After=network.target
+
+[Service]
+Type=simple
+User={{ ads-recycletokend_user }}
+Group={{ ads-recycletokend_group }}
+ExecStart={{ ads-recycletokend_install_dir }}/ads-recycletokend daemon start --foreground --config {{ ads-recycletokend_config_dir }}/config.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ ads-recycletokend_log_dir }} /var/run/ads-recycletokend
+RuntimeDirectory=ads-recycletokend
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+Cloud Auth Tokens expiring is annoying
+Container Registry authentication expiring is annoying
+
+ADS RecycleTokenD is the answer:
+
+- ensure cloud CLIs are configured and can login (oci, aws, gcloud, az, etc)
+- ADS RecycleTokenD now runs and monitors the tokens for expiration
+- detect expiration and refresh
+- have a tiny http endpoint on localhost for us to query
+- ability to send a command to the agent to refresh the oci tokens
+- list,update,delete,renew,status endspoints 
+- json config file
+- config=${HOME}/.ads-recycletokend/config.json or /etc/ads-recycletokend/config.json
+- cli arguments: setup,config,daemon,set,get
+- cli: ads-recycletokend client <args>,stop,start,status,foreground,background
+- cli: short varions too nobody wants to type --thing unless theyre a certain unix bread
+
