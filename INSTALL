@@ -1,0 +1,290 @@
+# Installation Guide
+
+## Prerequisites
+
+- Go 1.25+ (for building from source)
+- Cloud CLI tools for your providers:
+  - `oci` - Oracle Cloud Infrastructure CLI
+  - `aws` - AWS CLI
+  - `gcloud` - Google Cloud SDK
+  - `az` - Azure CLI
+  - Docker (for container registry authentication)
+
+## Quick Install
+
+### From Source
+
+```bash
+git clone https://github.com/straticus1/ads-recycletokend.git
+cd ads-recycletokend
+make build
+sudo make install
+```
+
+This installs the binary to `/usr/local/bin/ads-recycletokend`.
+
+### Build Only
+
+```bash
+make build
+```
+
+Binary will be in `./bin/ads-recycletokend`.
+
+### Cross-Platform Builds
+
+```bash
+make build-all
+```
+
+Creates binaries for:
+- Linux AMD64
+- macOS AMD64
+- macOS ARM64
+- Windows AMD64
+
+## Configuration
+
+### Initial Setup
+
+Run the interactive setup wizard:
+
+```bash
+ads-recycletokend setup
+```
+
+This creates `~/.ads-recycletokend/config.json` with your token configurations.
+
+### Manual Configuration
+
+Create `~/.ads-recycletokend/config.json`:
+
+```json
+{
+  "log_level": "info",
+  "check_interval": "5m",
+  "refresh_threshold": "30m",
+  "http_port": 8765,
+  "http_host": "127.0.0.1",
+  "tokens": [
+    {
+      "name": "oci-main",
+      "provider": "oci",
+      "enabled": true,
+      "config": {
+        "profile": "DEFAULT",
+        "region": "us-ashburn-1"
+      }
+    }
+  ]
+}
+```
+
+See `example-config.json` for more examples.
+
+## Running
+
+### Foreground Mode (for testing)
+
+```bash
+ads-recycletokend daemon start --foreground
+```
+
+or
+
+```bash
+ads-recycletokend daemon start -f
+```
+
+### Background Mode (daemon)
+
+```bash
+ads-recycletokend daemon start --daemon
+```
+
+or
+
+```bash
+ads-recycletokend daemon start -d
+```
+
+### Check Status
+
+```bash
+ads-recycletokend daemon status
+```
+
+### Stop Daemon
+
+```bash
+ads-recycletokend daemon stop
+```
+
+## Cloud Provider Setup
+
+### Oracle Cloud Infrastructure (OCI)
+
+Ensure OCI CLI is configured:
+
+```bash
+oci setup config
+oci session authenticate
+```
+
+### AWS
+
+Configure AWS CLI:
+
+```bash
+aws configure
+# or for SSO
+aws sso login --profile your-profile
+```
+
+### Google Cloud Platform
+
+```bash
+gcloud auth login
+gcloud config set project your-project-id
+```
+
+### Azure
+
+```bash
+az login
+```
+
+### Cloudflare
+
+Set environment variable or configure in token config:
+
+```bash
+export CLOUDFLARE_API_TOKEN=your-token
+```
+
+## Cloud Deployment
+
+### Using Ansible
+
+1. Edit inventory and configuration:
+
+```bash
+vi deploy/ansible/inventory.yml
+vi deploy/ansible/group_vars/all.yml
+```
+
+2. Deploy:
+
+```bash
+make deploy
+```
+
+Or deploy local build:
+
+```bash
+make deploy-local
+```
+
+### Manual Deployment
+
+1. Copy binary to server:
+
+```bash
+scp bin/ads-recycletokend user@server:/opt/ads-recycletokend/
+```
+
+2. Create config directory:
+
+```bash
+ssh user@server 'mkdir -p /etc/ads-recycletokend'
+scp config.json user@server:/etc/ads-recycletokend/
+```
+
+3. Create systemd service (see `deploy/ansible/templates/ads-recycletokend.service.j2`)
+
+4. Enable and start:
+
+```bash
+ssh user@server 'systemctl enable ads-recycletokend && systemctl start ads-recycletokend'
+```
+
+## Verification
+
+### Check daemon is running
+
+```bash
+ads-recycletokend daemon status
+```
+
+### List monitored tokens
+
+```bash
+ads-recycletokend client list
+```
+
+### Check specific token
+
+```bash
+ads-recycletokend client status token-name
+```
+
+### Test API endpoint
+
+```bash
+curl http://localhost:8765/health
+curl http://localhost:8765/list
+```
+
+## Troubleshooting
+
+### Daemon won't start
+
+Check logs:
+```bash
+tail -f ~/.ads-recycletokend/ads-recycletokend.log
+```
+
+Verify config:
+```bash
+cat ~/.ads-recycletokend/config.json
+```
+
+### Token refresh fails
+
+Test cloud CLI manually:
+```bash
+oci session authenticate
+aws sts get-caller-identity
+gcloud auth list
+az account show
+```
+
+### Permission issues
+
+Ensure config directory is readable:
+```bash
+chmod 755 ~/.ads-recycletokend
+chmod 644 ~/.ads-recycletokend/config.json
+```
+
+## Uninstall
+
+```bash
+# Stop daemon
+ads-recycletokend daemon stop
+
+# Remove binary
+sudo rm /usr/local/bin/ads-recycletokend
+
+# Remove config (optional)
+rm -rf ~/.ads-recycletokend
+```
+
+## Dependencies
+
+Runtime dependencies are bundled in the binary. No external dependencies required except cloud CLI tools for your specific providers.
+
+Build dependencies (for development):
+- Go 1.25+
+- make
+- git
