@@ -3,7 +3,10 @@ package azure
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/yourusername/ads-recycletokend/pkg/provider"
@@ -91,6 +94,90 @@ func (p *AzureProvider) RefreshToken(config map[string]interface{}) error {
 	}
 
 	return nil
+}
+
+// Detect discovers Azure credentials from ~/.azure/ directory
+func (p *AzureProvider) Detect() []provider.DetectedToken {
+	var detected []provider.DetectedToken
+
+	// Get Azure config directory (defaults to ~/.azure)
+	azureDir := os.Getenv("AZURE_CONFIG_DIR")
+	if azureDir == "" {
+		azureDir = filepath.Join(os.Getenv("HOME"), ".azure")
+	}
+
+	// Check for azureProfile.json which contains subscription info
+	profilePath := filepath.Join(azureDir, "azureProfile.json")
+	if data, err := os.ReadFile(profilePath); err == nil {
+		var profile struct {
+			Subscriptions []struct {
+				ID        string `json:"id"`
+				Name      string `json:"name"`
+				IsDefault bool   `json:"isDefault"`
+				TenantId  string `json:"tenantId"`
+				User      struct {
+					Name string `json:"name"`
+					Type string `json:"type"`
+				} `json:"user"`
+			} `json:"subscriptions"`
+		}
+
+		if json.Unmarshal(data, &profile) == nil {
+			for _, sub := range profile.Subscriptions {
+				safeName := strings.ReplaceAll(sub.Name, " ", "-")
+				safeName = strings.ToLower(safeName)
+
+				detected = append(detected, provider.DetectedToken{
+					Name:     fmt.Sprintf("azure-%s", safeName),
+					Provider: "azure",
+					Config: map[string]interface{}{
+						"subscription":    sub.ID,
+						"subscription_name": sub.Name,
+						"tenant":          sub.TenantId,
+						"user":            sub.User.Name,
+						"is_default":      sub.IsDefault,
+					},
+				})
+			}
+		}
+	}
+
+	// If no subscriptions found in profile, try az account list command
+	if len(detected) == 0 {
+		cmd := exec.Command("az", "account", "list", "--output", "json")
+		if output, err := cmd.Output(); err == nil {
+			var accounts []struct {
+				ID        string `json:"id"`
+				Name      string `json:"name"`
+				IsDefault bool   `json:"isDefault"`
+				TenantId  string `json:"tenantId"`
+				User      struct {
+					Name string `json:"name"`
+				} `json:"user"`
+			}
+
+			if json.Unmarshal(output, &accounts) == nil {
+				for _, acc := range accounts {
+					safeName := strings.ReplaceAll(acc.Name, " ", "-")
+					safeName = strings.ToLower(safeName)
+
+					detected = append(detected, provider.DetectedToken{
+						Name:     fmt.Sprintf("azure-%s", safeName),
+						Provider: "azure",
+						Config: map[string]interface{}{
+							"subscription":    acc.ID,
+							"subscription_name": acc.Name,
+							"tenant":          acc.TenantId,
+							"user":            acc.User.Name,
+							"is_default":      acc.IsDefault,
+						},
+					})
+				}
+			}
+		}
+	}
+
+	return detected
 }
 
 func getStringOrDefault(config map[string]interface{}, key, defaultValue string) string {

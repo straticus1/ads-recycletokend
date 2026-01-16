@@ -41,4 +41,5 @@ func init() {
 	rootCmd.AddCommand(daemonCmd)
 	rootCmd.AddCommand(clientCmd)
 	rootCmd.AddCommand(setupCmd)
+	rootCmd.AddCommand(detectCmd)
 }

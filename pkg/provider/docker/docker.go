@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -128,6 +129,42 @@ func extractNamespace(tenancy string) string {
 		return parts[0]
 	}
 	return tenancy
+}
+
+// Detect discovers Docker registry credentials from ~/.docker/config.json
+func (p *DockerProvider) Detect() []provider.DetectedToken {
+	configPath := filepath.Join(os.Getenv("HOME"), ".docker", "config.json")
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil
+	}
+
+	var dockerConfig struct {
+		Auths map[string]struct {
+			Auth string `json:"auth"`
+		} `json:"auths"`
+	}
+
+	if err := json.Unmarshal(data, &dockerConfig); err != nil {
+		return nil
+	}
+
+	var detected []provider.DetectedToken
+	for registry := range dockerConfig.Auths {
+		// Create a safe name from the registry URL
+		safeName := strings.ReplaceAll(registry, ".", "-")
+		safeName = strings.ReplaceAll(safeName, "/", "-")
+
+		detected = append(detected, provider.DetectedToken{
+			Name:     fmt.Sprintf("docker-%s", safeName),
+			Provider: "docker",
+			Config: map[string]interface{}{
+				"registry": registry,
+			},
+		})
+	}
+
+	return detected
 }
 
 func getStringOrDefault(config map[string]interface{}, key, defaultValue string) string {

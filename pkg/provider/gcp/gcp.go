@@ -1,8 +1,11 @@
 package gcp
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -78,6 +81,119 @@ func (p *GCPProvider) RefreshToken(config map[string]interface{}) error {
 	}
 
 	return nil
+}
+
+// Detect discovers GCP credentials from ~/.config/gcloud/ directory
+func (p *GCPProvider) Detect() []provider.DetectedToken {
+	var detected []provider.DetectedToken
+
+	// Get gcloud config directory (defaults to ~/.config/gcloud)
+	configDir := os.Getenv("CLOUDSDK_CONFIG")
+	if configDir == "" {
+		configDir = filepath.Join(os.Getenv("HOME"), ".config", "gcloud")
+	}
+
+	// Check for application_default_credentials.json (ADC)
+	adcPath := filepath.Join(configDir, "application_default_credentials.json")
+	if _, err := os.Stat(adcPath); err == nil {
+		detected = append(detected, provider.DetectedToken{
+			Name:     "gcp-adc",
+			Provider: "gcp",
+			Config: map[string]interface{}{
+				"source": "application_default_credentials",
+			},
+		})
+	}
+
+	// Check for configurations in configurations/ directory
+	configsDir := filepath.Join(configDir, "configurations")
+	entries, err := os.ReadDir(configsDir)
+	if err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasPrefix(entry.Name(), "config_") {
+				configName := strings.TrimPrefix(entry.Name(), "config_")
+				config := p.parseGcloudConfig(filepath.Join(configsDir, entry.Name()))
+
+				detected = append(detected, provider.DetectedToken{
+					Name:     fmt.Sprintf("gcp-%s", configName),
+					Provider: "gcp",
+					Config: map[string]interface{}{
+						"configuration": configName,
+						"project":       config["project"],
+						"account":       config["account"],
+					},
+				})
+			}
+		}
+	}
+
+	return detected
+}
+
+// parseGcloudConfig parses a gcloud configuration file
+func (p *GCPProvider) parseGcloudConfig(path string) map[string]string {
+	result := make(map[string]string)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return result
+	}
+
+	// Simple INI-style parsing
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "project") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				result["project"] = strings.TrimSpace(parts[1])
+			}
+		}
+		if strings.HasPrefix(line, "account") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				result["account"] = strings.TrimSpace(parts[1])
+			}
+		}
+	}
+
+	return result
+}
+
+// Alternative detection using credentials.db (SQLite) - requires database/sql
+// For simplicity, we also try to parse any JSON credentials files
+func (p *GCPProvider) detectFromCredentialsDB(configDir string) []provider.DetectedToken {
+	var detected []provider.DetectedToken
+
+	// Check if credentials.db exists (we won't parse SQLite, but note its presence)
+	credDBPath := filepath.Join(configDir, "credentials.db")
+	if _, err := os.Stat(credDBPath); err == nil {
+		// credentials.db exists - the user has authenticated accounts
+		// We can try to get account list via gcloud command if available
+		cmd := exec.Command("gcloud", "auth", "list", "--format=json")
+		output, err := cmd.Output()
+		if err == nil {
+			var accounts []struct {
+				Account string `json:"account"`
+				Status  string `json:"status"`
+			}
+			if json.Unmarshal(output, &accounts) == nil {
+				for _, acc := range accounts {
+					if acc.Status == "ACTIVE" {
+						detected = append(detected, provider.DetectedToken{
+							Name:     fmt.Sprintf("gcp-%s", strings.ReplaceAll(acc.Account, "@", "-at-")),
+							Provider: "gcp",
+							Config: map[string]interface{}{
+								"account": acc.Account,
+							},
+						})
+					}
+				}
+			}
+		}
+	}
+
+	return detected
 }
 
 func getStringOrDefault(config map[string]interface{}, key, defaultValue string) string {
